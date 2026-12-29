@@ -1,0 +1,76 @@
+[package]
+name = "sgd-escritorio"
+description = "Complementos del SGD en un solo programa: TramiteDoc, firma digital y lista de confianza"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+default-run = "SGD"
+
+[lib]
+name = "motor"
+
+[[bin]]
+name = "SGD"
+path = "src/main.rs"
+
+[features]
+# Usa en Windows el motor de firma de los demás sistemas, para probarlo. Nunca en lo que se entrega.
+portatil = ["dep:cryptoki", "dep:ureq", "dep:x509-parser"]
+# Acepta un SGD simulado sin cifrar en este equipo. Nunca en lo que se entrega.
+pruebas = ["sgd-core/pruebas"]
+
+[dependencies]
+sgd-core.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wgpu_no_default_features"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+lopdf = { version = "0.48", default-features = false }
+memchr = "2"
+raw-window-handle = "0.6"
+rfd = { version = "0.15", default-features = false }
+ring = "0.17"
+roxmltree = "0.21"
+
+[target.'cfg(windows)'.dependencies]
+cryptoki = { version = "0.12", optional = true }
+ureq = { version = "3", default-features = false, optional = true }
+x509-parser = { version = "0.18", optional = true }
+wgpu = { version = "30", default-features = false, features = ["dx12", "std", "wgsl"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_WinHttp",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Time",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+cryptoki = "0.12"
+ureq = { version = "3", default-features = false }
+x509-parser = "0.18"
+libloading = "0.8"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+security-framework = "3"
+wgpu = { version = "30", default-features = false, features = ["metal", "std", "wgsl"] }
+
+[build-dependencies]
+embed-manifest = "1"
+embed-resource = "3"
+
+[lints]
+workspace = true

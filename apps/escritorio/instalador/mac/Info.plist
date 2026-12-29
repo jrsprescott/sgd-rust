@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>pe.sgd.firma</string>
+  <key>CFBundleName</key><string>SGD Firma</string>
+  <key>CFBundleDisplayName</key><string>SGD Firma</string>
+  <key>CFBundleExecutable</key><string>SGD</string>
+  <key>CFBundleIconFile</key><string>SGD</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleDevelopmentRegion</key><string>es</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.business</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Los documentos del SGD se guardan en la carpeta TDOCUMENTOS de Documentos.</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>TramiteDoc</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>CFBundleURLSchemes</key><array><string>tramitedoc</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>

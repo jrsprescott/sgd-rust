@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="principal">#0B5C8A</color>
+    <color name="marino">#1F2A44</color>
+    <color name="marca">#2B5AA5</color>
+    <color name="verde">#0F766E</color>
+    <color name="linea">#C9D0DB</color>
+    <color name="apagado">#5A6478</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/marca</item>
+        <item name="android:colorAccent">@color/verde</item>
+        <item name="android:statusBarColor">@android:color/white</item>
+        <item name="android:navigationBarColor">@android:color/white</item>
+        <item name="android:alertDialogTheme">@style/Dialogo</item>
+        <item name="android:popupMenuStyle">@style/Menu</item>
+    </style>
+    <style name="Dialogo" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/verde</item>
+        <item name="android:windowBackground">@drawable/dialogo</item>
+        <item name="android:buttonBarButtonStyle">@style/Boton</item>
+        <item name="android:windowTitleStyle">@style/Titulo</item>
+    </style>
+    <style name="Boton" parent="android:Widget.Material.Light.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="Titulo" parent="android:TextAppearance.Material.Title">
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textColor">@color/marino</item>
+        <item name="android:maxLines">2</item>
+    </style>
+    <style name="Menu" parent="android:Widget.Material.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/menu</item>
+    </style>
+    <style name="Tema.Ventana" parent="android:Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:alertDialogTheme">@style/Dialogo</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="SGD Firma y TramiteDoc" Language="3082" Codepage="1252" Version="$(var.Version)"
+           Manufacturer="Adaptación interna" UpgradeCode="AE3D937D-D15A-44B0-9FEA-503639B095CD">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" Languages="3082"
+             Description="TramiteDoc y firma digital del SGD" />
+    <MajorUpgrade DowngradeErrorMessage="Ya hay una versión más reciente instalada." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Condition Message="Este programa necesita Windows 10 o posterior de 64 bits."><![CDATA[Installed OR (VersionNT64 >= 603)]]></Condition>
+    <Icon Id="firma.ico" SourceFile="$(var.Raiz)\recursos\icono.ico" />
+    <Property Id="ARPPRODUCTICON" Value="firma.ico" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="DesktopFolder" />
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="ProgramFiles64Folder">
+        <!-- Carpeta propia: no toca los archivos de TramiteDoc ni de FirmaONPE. -->
+        <Directory Id="Carpeta" Name="SGD Firma">
+          <Component Id="Programa" Guid="*" Win64="yes"><File Id="Exe" Source="$(var.Dist)\SGD.exe" KeyPath="yes" /></Component>
+          <!-- El enlace que abre la web. Sustituye al del TramiteDoc original: solo uno de los dos puede atenderlo. -->
+          <Component Id="Enlace" Guid="*" Win64="yes">
+            <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\Tramitedoc">
+              <RegistryValue Type="string" Value="URL:TramiteDoc" KeyPath="yes" />
+              <RegistryValue Name="URL Protocol" Type="string" Value="" />
+              <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[Carpeta]SGD.exe&quot; &quot;%1&quot;" />
+            </RegistryKey>
+          </Component>
+          <Component Id="Pdfium" Guid="*" Win64="yes"><File Source="$(var.Dist)\pdfium.dll" KeyPath="yes" /></Component>
+          <Component Id="Licencias" Guid="*" Win64="yes"><File Source="$(var.Dist)\licencias.txt" KeyPath="yes" /></Component>
+          <Component Id="Accesos" Guid="*" Win64="yes">
+            <Shortcut Id="MenuInicio" Directory="ProgramMenuFolder" Name="SGD Firma" Target="[Carpeta]SGD.exe"
+                      WorkingDirectory="Carpeta" Description="TramiteDoc y firma digital del SGD" />
+            <Shortcut Id="Escritorio" Directory="DesktopFolder" Name="SGD Firma" Target="[Carpeta]SGD.exe"
+                      WorkingDirectory="Carpeta" Description="TramiteDoc y firma digital del SGD" />
+            <RegistryValue Root="HKCU" Key="SOFTWARE\SGD Firma" Name="Accesos" Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <Feature Id="Todo" Level="1">
+      <ComponentRef Id="Programa" />
+      <ComponentRef Id="Enlace" />
+      <ComponentRef Id="Pdfium" />
+      <ComponentRef Id="Licencias" />
+      <ComponentRef Id="Accesos" />
+      <ComponentGroupRef Id="FirmaPe" />
+    </Feature>
+    <UIRef Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.Raiz)\instalador\aviso.rtf" />
+  </Product>
+</Wix>

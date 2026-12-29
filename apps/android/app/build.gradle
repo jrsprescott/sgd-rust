@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+// La firma de la APK entregada se indica por variables de entorno; sin ellas queda sin firmar.
+def keystore = System.getenv('SGD_KEYSTORE')
+
+android {
+    namespace 'pe.sgd.movil'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'pe.sgd.movil'
+        minSdk 26
+        targetSdk 36
+        versionCode 3
+        versionName '0.1.2'
+    }
+    signingConfigs {
+        if (keystore) {
+            entrega {
+                storeFile file(keystore)
+                storePassword System.getenv('SGD_KEYSTORE_CLAVE')
+                keyAlias 'sgd'
+                keyPassword System.getenv('SGD_KEYSTORE_CLAVE')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystore) signingConfig signingConfigs.entrega
+        }
+        // Contra el SGD simulado: admite conexiones sin cifrar al equipo de desarrollo.
+        pruebas {
+            initWith debug
+            applicationIdSuffix '.pruebas'
+            matchingFallbacks = ['debug']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packagingOptions { jniLibs { useLegacyPackaging false } }
+}
+
+dependencies { implementation 'androidx.core:core:1.13.1' }

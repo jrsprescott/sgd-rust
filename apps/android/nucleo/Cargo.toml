@@ -1,0 +1,20 @@
+[package]
+name = "sgd-android"
+description = "Puente entre el núcleo del SGD y la aplicación de Android"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "sgd"
+crate-type = ["cdylib"]
+
+[features]
+pruebas = ["sgd-core/pruebas"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+sgd-core.workspace = true
+
+[lints]
+workspace = true

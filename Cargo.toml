@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["crates/sgd-core", "apps/android/nucleo", "apps/escritorio"]
+
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+sgd-core = { path = "crates/sgd-core" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1
+
+# El manejo de PDF y de imágenes sin optimizar es demasiado lento para probar.
+[profile.dev.package."*"]
+opt-level = 2

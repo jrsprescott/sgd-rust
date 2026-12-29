@@ -1,0 +1,20 @@
+# Prueba el programa en una Mac de GitHub y crea el .dmg, para quien no tiene una Mac donde compilarlo.
+name: Mac
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy -p sgd-core -p sgd-escritorio --all-targets --locked -- -D warnings
+      - run: cargo test -p sgd-core -p sgd-escritorio --locked
+      - run: apps/escritorio/instalador/mac/crear.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SGD-Firma-Mac
+          path: dist/*.dmg
+          if-no-files-found: error

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><CONFIG_IDIOMA>
+  <IDIOMAS>
+    <IDIOMA id="1">
+      <id>1</id>
+      <nombre>ESPANOL</nombre>
+      <nombre_plantilla>ESPANOL.txt</nombre_plantilla>
+      <ruta_plantilla>C:\\FirmaPeru\\FirmaPe\\Idiomas\\</ruta_plantilla>
+	  <estado>Activo</estado>
+    </IDIOMA>
+    <IDIOMA id="2">
+      <id>2</id>
+      <nombre>INGLES</nombre>
+      <nombre_plantilla>INGLES.txt</nombre_plantilla>
+      <ruta_plantilla>C:\\FirmaPeru\\FirmaPe\\Idiomas\\</ruta_plantilla>
+	  <estado>Inactivo</estado>
+    </IDIOMA>
+	<IDIOMA id="3">
+      <id>3</id>
+      <nombre>FRANCES</nombre>
+      <nombre_plantilla>FRANCES.txt</nombre_plantilla>
+      <ruta_plantilla>C:\\FirmaPeru\\FirmaPe\\Idiomas\\</ruta_plantilla>
+	  <estado>Inactivo</estado>
+    </IDIOMA>
+	<IDIOMA id="4">
+      <id>3</id>
+      <nombre>ALEMAN</nombre>
+      <nombre_plantilla>ALEMAN.txt</nombre_plantilla>
+      <ruta_plantilla>C:\\FirmaPeru\\FirmaPe\\Idiomas\\</ruta_plantilla>
+	  <estado>Inactivo</estado>
+    </IDIOMA>
+  </IDIOMAS>
+</CONFIG_IDIOMA>

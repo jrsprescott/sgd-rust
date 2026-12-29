@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><CONFIG_FIRMA_PERU>
+  <FIRMAS>
+    <FIRMA id="001">
+      <id>001</id>
+	  <tipo_firma>ESTANDAR</tipo_firma>
+      <name>FIRMA_TITULAR</name>
+      <motivo>MOTIVO_FIRMA_TITULAR</motivo>
+      <imagen>1.png</imagen>
+      <pos_firma_x>180</pos_firma_x>
+      <pos_firma_y>12</pos_firma_y>
+	  <ancho_firma>175</ancho_firma>
+      <alto_firma>40</alto_firma>
+      <tamano_texto>5</tamano_texto>
+	  <numero_letras>37</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+    <FIRMA id="002">
+      <id>002</id>
+	  <tipo_firma>ESTANDAR</tipo_firma>
+      <name>FIRMA_POR_ENCARGO</name>
+	  <motivo>MOTIVO_FIRMA_POR_ENCARGO</motivo>
+	  <imagen>2.png</imagen>
+      <pos_firma_x>180</pos_firma_x>
+      <pos_firma_y>12</pos_firma_y>
+	  <ancho_firma>175</ancho_firma>
+      <alto_firma>40</alto_firma>
+      <tamano_texto>5</tamano_texto>
+	  <numero_letras>37</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+    <FIRMA id="003">
+      <id>003</id>
+	  <tipo_firma>VISTO</tipo_firma>
+      <name>VISTO_BUENO</name>
+      <motivo>MOTIVO_VISTO_BUENO</motivo>
+      <imagen>3.png</imagen>
+      <pos_firma_x>1</pos_firma_x>
+      <pos_firma_y>115</pos_firma_y>
+	  <ancho_firma>90</ancho_firma>
+      <alto_firma>90</alto_firma>
+	  <tamano_texto>5</tamano_texto>
+	  <numero_letras>28</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+	<FIRMA id="004">
+      <id>004</id>
+	  <tipo_firma>NUMERADA</tipo_firma>
+      <name>FIRMA_NUMERADA</name>
+	  <motivo>MOTIVO_FIRMA_NUMERADA</motivo>
+      <imagen>4.png</imagen>
+      <pos_firma_x>85</pos_firma_x>
+      <pos_firma_y>12</pos_firma_y>
+	  <ancho_firma>483</ancho_firma>
+      <alto_firma>128</alto_firma>
+      <tamano_texto>5</tamano_texto>
+	  <numero_letras>36</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+	<FIRMA id="005">
+      <id>005</id>
+	  <tipo_firma>RECEPCION</tipo_firma>
+      <name>FIRMA_RECEPCION</name>
+	  <motivo>MOTIVO_FIRMA_RECEPCION</motivo>
+	  <imagen>5.png</imagen>
+      <pos_firma_x>1</pos_firma_x>
+      <pos_firma_y>30</pos_firma_y>
+	  <ancho_firma>192</ancho_firma>
+      <alto_firma>70</alto_firma>
+      <tamano_texto>5</tamano_texto>
+	  <numero_letras>30</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+	<FIRMA id="006">
+      <id>006</id>
+	  <tipo_firma>RECEPCION</tipo_firma>
+      <name>FIRMA_NOTIFICACION</name>
+	  <motivo>MOTIVO_FIRMA_NOTIFICACION</motivo>
+	  <imagen>6.png</imagen>
+      <pos_firma_x>1</pos_firma_x>
+      <pos_firma_y>30</pos_firma_y>
+	  <ancho_firma>192</ancho_firma>
+      <alto_firma>70</alto_firma>
+      <tamano_texto>5</tamano_texto>
+	  <numero_letras>30</numero_letras>
+	  <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+	  <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+  <FIRMA id="101">
+      <id>101</id>
+      <tipo_firma>ESTANDAR</tipo_firma>
+      <name>FEDATEO</name>
+      <motivo>MOTIVO_FEDATEO</motivo>
+      <imagen>101.jpg</imagen>
+      <pos_firma_x>180</pos_firma_x>
+      <pos_firma_y>12</pos_firma_y>
+      <ancho_firma>175</ancho_firma>
+      <alto_firma>45</alto_firma>
+      <tamano_texto>5</tamano_texto>
+      <numero_letras>37</numero_letras>
+      <formato_fecha>dd-MM-yyyy HH:mm:ss -05:00</formato_fecha>
+      <sufijo_doc_firmado>[F]</sufijo_doc_firmado>
+      <firma_visible>true</firma_visible>
+    </FIRMA>
+  </FIRMAS>
+  <INSTALACION>
+	<RUTA_INSTALACION>D:\SOFTWARE\FirmaPeru\FirmaPeru</RUTA_INSTALACION>
+  </INSTALACION>
+  <SERVICIOS_TSA>
+    <TSA id="1">
+      <ID>1</ID>
+      <URL_TSA/>
+      <USER>
+      </USER>
+      <PASSWORD>
+      </PASSWORD>
+	  <ALGORITMO>
+	  </ALGORITMO>
+    </TSA>
+  </SERVICIOS_TSA>
+  <TSA_ACTIVO>0</TSA_ACTIVO>
+  <URL_TSL>https://iofe.indecopi.gob.pe/TSL/tsl-pe.xml</URL_TSL>
+</CONFIG_FIRMA_PERU>
