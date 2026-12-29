@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::{fs, io, process};
 
@@ -93,12 +94,19 @@ impl Folder {
         }
     }
 
-    /// Guarda en `target`, que está en esta carpeta, el documento `source` que entregó el usuario.
+    /// Guarda en `target`, que está en esta carpeta, el documento `source` que entregó el usuario, y borra `source`.
     ///
     /// # Errors
     ///
-    /// Si `target` es de otro sitio o no se puede escribir.
+    /// Si no es del tipo que dice el nombre de `target`, si `target` es de otro sitio o si no se puede escribir.
     pub fn receive(&self, source: &Path, target: &Path) -> Result<(), Error> {
+        let result = check_kind(source, target).and_then(|()| self.copy(source, target));
+        // Es una copia de paso; si no se pudo borrar, el sistema limpia esa carpeta.
+        let _ = fs::remove_file(source);
+        result
+    }
+
+    fn copy(&self, source: &Path, target: &Path) -> Result<(), Error> {
         let roots = [Some(&self.root), self.private.as_ref()];
         let name = roots.into_iter().flatten().find_map(|root| target.strip_prefix(root).ok());
         let name = name.ok_or_else(|| Error::new("Ese documento no es del SGD."))?;
@@ -129,6 +137,22 @@ impl Folder {
         }
         result
     }
+}
+
+/// Comprueba que `source` sea un PDF o un documento de Word, según el nombre de `target`.
+fn check_kind(source: &Path, target: &Path) -> Result<(), Error> {
+    let mut head = Vec::new();
+    fs::File::open(source)
+        .and_then(|f| f.take(1024).read_to_end(&mut head))
+        .map_err(|e| Error::new(format!("No se pudo leer el documento: {e}")))?;
+    let is_pdf = target.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    if is_pdf && !head.windows(5).any(|w| w == b"%PDF-") {
+        return Err(Error::new("Ese archivo no es un PDF. En Word usa «Guardar como» o «Exportar» y elige PDF."));
+    }
+    if !is_pdf && !head.starts_with(b"PK") {
+        return Err(Error::new("Ese archivo no es un documento de Word."));
+    }
+    Ok(())
 }
 
 /// Nombre del archivo, para los mensajes.
@@ -167,10 +191,20 @@ mod tests {
         fs::remove_file(&copy).expect("se borra");
 
         let source = base.join("recibido");
-        fs::write(&source, "nuevo").expect("se escribe");
-        folder.receive(&source, &target).expect("se guarda");
-        assert_eq!(fs::read(&target).expect("está"), b"nuevo");
-        assert!(folder.receive(&source, &base.join("otro.pdf")).is_err(), "solo dentro de la carpeta");
+        let docx = target.with_extension("docx");
+        let other = base.join("otro.pdf");
+        for (data, target, is_ok) in [
+            ("%PDF-1.7", &target, true),
+            ("PK\x03\x04", &docx, true),
+            ("PK\x03\x04", &target, false),
+            ("", &target, false),
+            ("%PDF-1.7", &other, false),
+        ] {
+            fs::write(&source, data).expect("se escribe");
+            assert_eq!(folder.receive(&source, target).is_ok(), is_ok, "{data:?} en {target:?}");
+            assert!(!source.exists(), "no quedan restos");
+        }
+        assert_eq!(fs::read(&target).expect("sigue"), b"%PDF-1.7", "lo rechazado no reemplaza");
         fs::remove_dir_all(&base).expect("se limpia");
     }
 }

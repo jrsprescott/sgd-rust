@@ -1,7 +1,5 @@
 //! Funciones que llama `pe.sgd.movil.Core`. Java pone las pantallas; todo lo demás está en `sgd-core`.
 
-use std::fs::{self, File};
-use std::io::Read;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::Mutex;
@@ -138,48 +136,6 @@ pub extern "system" fn Java_pe_sgd_movil_Core_receive<'l>(
     guarded(&mut env, |env| {
         let (source, target) = (text(env, &source)?, text(env, &target)?);
         let folder = Folder::with_private(text(env, &folder)?, text(env, &private)?)?;
-        receive(&folder, Path::new(&source), Path::new(&target))
+        folder.receive(Path::new(&source), Path::new(&target))
     })
-}
-
-fn receive(folder: &Folder, source: &Path, target: &Path) -> Result<(), Error> {
-    let mut head = Vec::new();
-    let read = File::open(source).and_then(|f| f.take(1024).read_to_end(&mut head));
-    let is_pdf = target.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
-    let is_right = if is_pdf { head.windows(5).any(|w| w == b"%PDF-") } else { head.starts_with(b"PK") };
-    let result = match read {
-        Err(e) => Err(Error::new(format!("No se pudo leer el documento: {e}"))),
-        Ok(_) if is_right => folder.receive(source, target),
-        Ok(_) if is_pdf => {
-            Err(Error::new("Ese archivo no es un PDF. En Word usa «Guardar como» o «Exportar» y elige PDF."))
-        }
-        Ok(_) => Err(Error::new("Ese archivo no es un documento de Word.")),
-    };
-    // Es una copia de paso; si no se pudo borrar, Android limpia esa carpeta.
-    let _ = fs::remove_file(source);
-    result
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_takes_the_right_kind() {
-        let folder = std::env::temp_dir().join(format!("sgd-recibe-{}", std::process::id()));
-        let documents = Folder::with_private(&folder, folder.join("privada")).expect("se crea");
-        let (source, pdf, docx) = (folder.join("x.tmp"), folder.join("a.pdf"), folder.join("a.docx"));
-        for (data, target, is_ok) in [
-            (&b"%PDF-1.7"[..], &pdf, true),
-            (b"PK\x03\x04", &docx, true),
-            (b"PK\x03\x04", &pdf, false),
-            (b"", &pdf, false),
-        ] {
-            fs::write(&source, data).expect("se escribe");
-            assert_eq!(receive(&documents, &source, target).is_ok(), is_ok, "{data:?}");
-            assert!(!source.exists(), "no quedan restos");
-        }
-        assert_eq!(fs::read(&pdf).expect("sigue"), b"%PDF-1.7", "lo rechazado no reemplaza");
-        fs::remove_dir_all(&folder).expect("se limpia");
-    }
 }

@@ -2746,6 +2746,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sgd-ios"
+version = "0.1.1"
+dependencies = [
+ "sgd-core",
+]
+
+[[package]]
 name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

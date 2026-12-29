@@ -1,0 +1,18 @@
+[package]
+name = "sgd-ios"
+description = "Puente entre el núcleo del SGD y la aplicación de iPhone"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[features]
+pruebas = ["sgd-core/pruebas"]
+
+[dependencies]
+sgd-core.workspace = true
+
+[lints]
+workspace = true
