@@ -1,0 +1,33 @@
+# Prueba la aplicación en un iPhone simulado y crea el .ipa, para quien no tiene una Mac.
+name: iPhone
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && brew install --quiet xcodegen
+      - run: apps/ios/crear.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SGD-Movil-iPhone
+          path: dist/*.ipa
+          if-no-files-found: error
+      - name: Recorrido en un iPhone simulado
+        run: |
+          apps/ios/preparar.sh sim
+          cargo build --locked -p sgd-core --features pruebas --example sgd_simulado
+          target/debug/examples/sgd_simulado apps/escritorio/tests/fixtures/basico.pdf 127.0.0.1 > simulado.txt 2>&1 &
+          cd apps/ios
+          iphone=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for v in json.load(sys.stdin)["devices"].values() for d in v if d["name"].startswith("iPhone")))')
+          xcodebuild test -quiet -project SGD.xcodeproj -scheme SGD -destination "id=$iphone" -derivedDataPath /tmp/x CODE_SIGNING_ALLOWED=NO
+      - if: always()
+        run: cat simulado.txt || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: /tmp/capturas

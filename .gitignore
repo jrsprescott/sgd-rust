@@ -7,3 +7,7 @@ local.properties
 *.keystore
 jniLibs/
 llaves/
+
+# Lo crea XcodeGen.
+*.xcodeproj/
+apps/ios/Info.plist

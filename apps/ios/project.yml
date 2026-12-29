@@ -1,0 +1,64 @@
+# Proyecto de Xcode, que crea XcodeGen (`xcodegen` en esta carpeta).
+name: SGD
+options:
+  bundleIdPrefix: pe.sgd
+  deploymentTarget: { iOS: "15.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: ${VERSION}
+    CURRENT_PROJECT_VERSION: ${COMPILACION}
+    SWIFT_OBJC_BRIDGING_HEADER: nucleo/sgd.h
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  SGD:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: pe.sgd.movil
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        OTHER_LDFLAGS: [-lsgd_ios]
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": ${COMPILADO}/aarch64-apple-ios/release
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": ${COMPILADO}/aarch64-apple-ios-sim/debug
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: SGD Móvil
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es
+        CFBundleLocalizations: [es]
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Los documentos se ven en Archivos, y Word puede abrirlos y guardarlos ahí mismo.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        ITSAppUsesNonExemptEncryption: false
+        # Para adjuntar una foto como anexo desde la web.
+        NSCameraUsageDescription: Para tomar la foto de un documento y adjuntarla en el SGD.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Documento
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, org.openxmlformats.wordprocessingml.document]
+  Pruebas:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pruebas]
+    settings: { base: { GENERATE_INFOPLIST_FILE: "YES", SWIFT_OBJC_BRIDGING_HEADER: "" } }
+    dependencies: [{ target: SGD }]
+schemes:
+  SGD:
+    build: { targets: { SGD: all, Pruebas: [test] } }
+    test: { targets: [Pruebas], config: Debug }
+    archive: { config: Release }
