@@ -1,4 +1,5 @@
 use std::fmt;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 
 use crate::Error;
 
@@ -112,6 +113,14 @@ impl Launch {
         format!("{}{CLIENT}", self.socket)
     }
 
+    /// Distingue un ingreso al SGD de otro sin revelar su dirección. Dos cuentas abiertas a la vez dan números
+    /// distintos; la misma página, recargada, da el mismo.
+    pub fn id(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.socket.hash(&mut hasher);
+        hasher.finish()
+    }
+
     /// Carpeta principal que tiene guardada el SGD, si el usuario eligió una.
     pub fn root(&self) -> &str {
         &self.root
@@ -178,6 +187,9 @@ mod tests {
         let encoded =
             "tramitedoc://accion=TraDoc&urlBase=https%3A%2F%2Fsgd.example.pe%2F&ws=wss%3A%2F%2Fsgd.example.pe%2Fa";
         assert!(Launch::parse(encoded, TRUSTED).is_ok());
+        let other = Launch::parse(&link.replace("chat/12", "chat/13"), TRUSTED).expect("es válido");
+        assert_ne!(launch.id(), other.id(), "otra cuenta");
+        assert_eq!(Launch::parse(link, TRUSTED).map(|l| l.id()), Ok(launch.id()), "la misma página");
         let check = |server: &str| format!("Tramitedoc:?accion=VerifConf?browser=chrome?ws=wss://{server}/ws/");
         assert!(Launch::parse(&check("sgd.example.pe"), TRUSTED).is_ok());
         assert!(Launch::parse(&check("otro.pe"), TRUSTED).is_err());

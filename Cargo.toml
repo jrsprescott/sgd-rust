@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/sgd-core", "apps/android/nucleo", "apps/ios/nucleo", "apps/escritorio"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 publish = false
 

@@ -73,12 +73,16 @@ pub fn signatures(file: &[u8]) -> Vec<RawSignature> {
 
 /// Certificados acreditados por INDECOPI, según la lista oficial descargada.
 #[derive(Debug, Clone, Default)]
-pub struct TrustList(HashSet<String>);
+pub struct TrustList {
+    thumbprints: HashSet<String>,
+    /// Hasta cuándo vale, en segundos desde 1970.
+    until: Option<i64>,
+}
 
 impl TrustList {
     /// Lee la lista guardada en `cache`, o su copia.
     pub fn load(root: &Path) -> Self {
-        let read = |name: &str| Self::parse(&fs::read_to_string(root.join("cache").join(name)).ok()?);
+        let read = |name: &str| Self::read(&root.join("cache").join(name));
         read("tsl.xml").or_else(|| read("tsl_backup.xml")).unwrap_or_default()
     }
 
@@ -88,7 +92,46 @@ impl TrustList {
         let certs: Vec<Certificate> = certs.filter_map(|t| Certificate::from_der(&from_base64(t)?)).collect();
         let list: HashSet<String> = certs.iter().map(Certificate::thumbprint).collect();
         cert::learn(certs);
-        (!list.is_empty()).then_some(Self(list))
+        let next = xml.descendants().find(|n| n.tag_name().name() == "NextUpdate");
+        let until = next.and_then(|n| n.descendants().find_map(|d| clock::iso_seconds(d.text()?)));
+        (!list.is_empty()).then_some(Self { thumbprints: list, until })
+    }
+
+    /// Lee la lista de un archivo. Nada si falta o está dañada.
+    pub fn read(file: &Path) -> Option<Self> {
+        Self::parse(&fs::read_to_string(file).ok()?)
+    }
+
+    /// Último día en que vale, como `30/05/2027`.
+    pub fn until(&self) -> Option<String> {
+        Some(Moment::from_seconds(self.until?)?.format("dd/MM/yyyy"))
+    }
+
+    /// Si INDECOPI ya debería haber publicado otra.
+    pub fn is_expired(&self) -> bool {
+        self.until.is_some_and(|t| t < chrono::Utc::now().timestamp())
+    }
+
+    /// Repone la lista de `root` con la mejor de las guardadas en este equipo: la copia o la que vino con el programa.
+    ///
+    /// # Errors
+    ///
+    /// Si ninguna sirve o no se puede escribir.
+    pub fn restore(root: &Path, shipped: &Path) -> Result<Self, String> {
+        let folder = root.join("cache");
+        let candidates = [folder.join("tsl.xml"), folder.join("tsl_backup.xml"), shipped.join("cache/tsl.xml")];
+        let best = candidates.iter().filter_map(|f| Some((Self::read(f)?, f))).max_by_key(|(list, _)| list.until);
+        let (list, file) = best.ok_or("No queda ninguna lista de confianza que sirva en este equipo.")?;
+        let data = fs::read(file).map_err(|e| format!("No se pudo leer «{}»: {e}", file.display()))?;
+        list.save(root, &data)?;
+        Ok(list)
+    }
+
+    fn save(&self, root: &Path, data: &[u8]) -> Result<(), String> {
+        let folder = root.join("cache");
+        fs::create_dir_all(&folder).map_err(|e| format!("No se pudo crear la carpeta «cache»: {e}"))?;
+        write_file(&folder.join("tsl.xml"), data)?;
+        write_file(&folder.join("tsl_backup.xml"), data)
     }
 
     /// Descarga la lista vigente. La anterior solo se reemplaza por otra que se pueda leer.
@@ -101,23 +144,20 @@ impl TrustList {
         let data = http::request(url, "", None, MAX)?;
         let list = std::str::from_utf8(&data).ok().and_then(Self::parse);
         let list = list.ok_or("La lista de confianza descargada no es válida.")?;
-        let folder = root.join("cache");
-        fs::create_dir_all(&folder).map_err(|e| format!("No se pudo crear la carpeta «cache»: {e}"))?;
-        write_file(&folder.join("tsl.xml"), &data)?;
-        write_file(&folder.join("tsl_backup.xml"), &data)?;
+        list.save(root, &data)?;
         Ok(list)
     }
 
     pub fn len(&self) -> usize {
-        self.0.len()
+        self.thumbprints.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.thumbprints.is_empty()
     }
 
     fn contains(&self, cert: &Certificate) -> bool {
-        self.0.contains(&cert.thumbprint())
+        self.thumbprints.contains(&cert.thumbprint())
     }
 }
 

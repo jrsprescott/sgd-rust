@@ -49,6 +49,29 @@ pub fn open(window: isize, at: Option<(i32, i32)>) {
     }
 }
 
+/// Pone la ventana abajo a la derecha, junto al reloj, con ese tamaño en puntos.
+pub fn dock(window: isize, width: f32, height: f32) {
+    /// Separación de los bordes, en puntos.
+    const GAP: f32 = 12.0;
+    // La barra con el reloj está en el monitor principal, que contiene el origen.
+    // SAFETY: sin punteros; siempre devuelve el monitor más cercano.
+    let monitor = unsafe { MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTONEAREST) };
+    let Some(area) = work_area(monitor) else { return };
+    for _ in 0..2 {
+        // SAFETY: ventana propia y abierta.
+        let scale = unsafe { GetDpiForWindow(window as _) }.max(96) as f32 / 96.0;
+        let (x, y, w, h) = corner(&area, (width * scale) as i32, (height * scale) as i32, (GAP * scale) as i32);
+        // SAFETY: ventana propia y abierta.
+        unsafe { SetWindowPos(window as _, std::ptr::null_mut(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE) };
+    }
+}
+
+/// Sitio en la esquina inferior derecha de `area`, sin salirse.
+fn corner(area: &RECT, width: i32, height: i32, gap: i32) -> (i32, i32, i32, i32) {
+    let (w, h) = (width.min(area.right - area.left - 2 * gap), height.min(area.bottom - area.top - 2 * gap));
+    (area.right - gap - w, area.bottom - gap - h, w, h)
+}
+
 /// Si la ventana quedó más grande que su monitor, o con los botones fuera, la vuelve a meter.
 pub fn refit(window: isize) {
     let mut rect = RECT::default();
@@ -77,5 +100,7 @@ mod tests {
         let area = RECT { left: -1366, top: 0, right: 0, bottom: 728 };
         assert_eq!(centered(&area, 5000, 5000), (-1366, 0, 1366, 728));
         assert_eq!(centered(&area, 1000, 600), (-1183, 64, 1000, 600));
+        assert_eq!(corner(&area, 380, 600, 12), (-392, 116, 380, 600));
+        assert_eq!(corner(&area, 380, 5000, 12), (-392, 12, 380, 704));
     }
 }

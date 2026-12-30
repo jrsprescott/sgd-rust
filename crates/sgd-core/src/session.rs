@@ -9,7 +9,7 @@ use tungstenite::Message as Frame;
 use crate::folder::{Folder, file_name};
 use crate::message::{ComputerInfo, Document, Message, SignKind, UploadResult};
 use crate::socket::{self, Socket};
-use crate::transfer::Transfer;
+use crate::transfer::{Activity, Transfer};
 use crate::{Error, Launch};
 
 /// Cada cuánto se le pregunta a la web si la sesión sigue abierta, como el programa original.
@@ -45,6 +45,12 @@ pub trait Host {
 
     /// La web buscó un documento que no está. En el celular es el momento de pedir el PDF.
     fn missing(&self, _path: &Path) {}
+
+    /// Hay conexión con el SGD.
+    fn connected(&self) {}
+
+    /// Un documento se descargó o se cargó, o no se pudo por culpa de la conexión.
+    fn transferred(&self, _is_ok: bool) {}
 
     /// Lo que está pasando, para mostrarlo.
     fn status(&self, _text: &str) {}
@@ -114,6 +120,21 @@ impl<H: Host> Session<H> {
         self.stopper.clone()
     }
 
+    /// Para saber desde otro hilo si un documento se quedó a medias.
+    pub fn activity(&self) -> Activity {
+        self.transfer.activity().clone()
+    }
+
+    /// Avisa de cómo le fue a la conexión. Que el documento no exista o el SGD lo niegue no es culpa suya.
+    fn noted<T>(&self, result: Result<T, Error>) -> Result<T, Error> {
+        match &result {
+            Ok(_) => self.host.transferred(true),
+            Err(e) if e.is_network() => self.host.transferred(false),
+            Err(_) => {}
+        }
+        result
+    }
+
     /// Atiende las órdenes hasta que la web cierra la sesión.
     ///
     /// # Errors
@@ -121,6 +142,7 @@ impl<H: Host> Session<H> {
     /// Si no se puede conectar o la conexión se corta.
     pub fn run(&self) -> Result<(), Error> {
         let (mut socket, address) = socket::connect(&self.launch.socket(), TICK)?;
+        self.host.connected();
         self.host.status("Conectado con el SGD.");
         let (mut asked, mut is_waiting) = (Instant::now(), false);
         let (mut pinged, mut is_pending, mut has_pulse) = (Instant::now(), false, false);
@@ -230,7 +252,7 @@ impl<H: Host> Session<H> {
 
     fn fetch(&self, document: &Document, path: &Path) -> Result<(), Error> {
         self.host.status(&format!("Descargando {}…", file_name(path)));
-        self.transfer.download(&document.url_doc, &self.folder, path)
+        self.noted(self.transfer.download(&document.url_doc, &self.folder, path))
     }
 
     fn open_existing(&self, document: &Document) -> Result<String, Error> {
@@ -258,7 +280,7 @@ impl<H: Host> Session<H> {
             self.host.missing(&path);
         }
         self.host.status(&format!("Cargando {}…", file_name(&path)));
-        let answer = self.transfer.upload(&document.url_doc, &path)?;
+        let answer = self.noted(self.transfer.upload(&document.url_doc, &path))?;
         self.host.status(&format!("Se cargó {}.", file_name(&path)));
         Ok(answer)
     }

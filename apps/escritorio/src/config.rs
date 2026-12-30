@@ -242,12 +242,17 @@ fn child<'a>(node: roxmltree::Node<'a, '_>, tag: &str) -> &'a str {
 }
 
 impl Config {
+    /// La carpeta `FirmaPe` original, que viene con el programa.
+    pub fn shipped_root() -> PathBuf {
+        places::resources().join("FirmaPe")
+    }
+
     /// Carpeta `FirmaPe` con la configuración.
     ///
     /// Es la que acompaña al ejecutable si se puede escribir en ella (versión portable). Instalado en Archivos de
     /// programa no se puede, así que cada usuario trabaja con su copia.
     pub fn default_root() -> PathBuf {
-        let shipped = places::resources().join("FirmaPe");
+        let shipped = Self::shipped_root();
         let probe = shipped.join(format!(".prueba-{}", std::process::id()));
         // En una Mac, cambiar algo dentro del programa invalidaría su firma.
         if !cfg!(target_os = "macos") && fs::write(&probe, b"").is_ok() {

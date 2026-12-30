@@ -18,4 +18,4 @@ pub use launch::{GOVERNMENT, Launch, SCHEME, SITES, Site};
 pub use message::SignKind;
 pub use name::{DocumentName, Numbering};
 pub use session::{Computer, Host, Session, SignRequest, Stopper};
-pub use transfer::agent;
+pub use transfer::{Activity, agent};

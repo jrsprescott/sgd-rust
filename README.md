@@ -29,6 +29,27 @@ Android para ver y cargar documentos.
 En una Mac los certificados salen del Llavero y de los controladores PKCS#11 instalados (DNI electrónico, tokens). Si un
 controlador no se encuentra solo, la variable `SGD_PKCS11` indica su ruta.
 
+## El vigilante (Windows)
+
+`SGD.exe --vigilante` empieza con Windows y pone un icono junto al reloj. Cada 5 segundos revisa, y restablece solo:
+
+- La lista de confianza (TSL) de este programa, y la de FirmaONPE en `~/.FirmaONPE/cache`. Cada 12
+  horas descarga la vigente; sin Internet repone la que vino con el programa.
+- El certificado del token o del DNI. Desde octubre de 2025 Windows lo enlaza con un controlador que FirmaONPE no admite
+  («tipo de proveedor no válido», KB5073121); se vuelve a enlazar con el anterior, sin pedir el PIN.
+- El enlace `Tramitedoc:`, si otro programa lo tomó. Solo en la versión instalada.
+- Los TramiteDoc. Puede haber varios, uno por cada cuenta con la que se entró al SGD; de la misma sesión queda solo el
+  más reciente. El que lleva un minuto sin conexión, o al que no le cargan los documentos (dos seguidos, o uno detenido
+  dos minutos y medio), se abre de nuevo con la misma cuenta, hasta 3 veces en media hora. El original que perdió la
+  conexión se cierra, porque no sabe recuperarla: hay que actualizar la página del SGD.
+
+Con un clic o doble clic en el icono se abre, abajo a la derecha, una ventana (`src/windows/panel.rs`) para restablecer lo
+que se marque, abrir el SGD y copiar los datos del equipo. Los logos son `recursos/iconos/bandeja.png` (icono) y
+`panel.png` (esa ventana); la ventana de firma conserva los suyos.
+
+El botón «Estado» de la ventana muestra lo mismo y permite restablecer todo. Lo reparado queda en
+`%LOCALAPPDATA%\SGD\vigilante.log`. `SGD.exe --cerrar` termina el vigilante y los TramiteDoc; lo usa el instalador.
+
 ## Probar
 
 ```sh
@@ -46,7 +67,11 @@ un certificado de prueba. Nada de esto existe en lo que se entrega.
 
 - El MSI pasa a atender los enlaces `Tramitedoc:` en lugar del TramiteDoc original. Al desinstalarlo hay que reinstalar
   el original para volver a usarlo.
-- `llaves/` guarda la llave que firma la APK y no está en git. Sin ella no se puede actualizar la aplicación instalada.
+- El programa instalado busca versiones nuevas en las publicaciones de GitHub. Para publicar una: `crear.sh`, después
+  `cargo run -p sgd-escritorio --example firmar_version -- llaves/actualizacion.pk8
+  apps/escritorio/recursos/actualizacion.pub <versión> <msi> dist/actualizacion.txt`, y subir el MSI y
+  `actualizacion.txt` a la publicación `v<versión>`. Solo se instala lo firmado con `llaves/actualizacion.pk8`.
+- `llaves/` guarda esa llave y la que firma la APK, y no está en git. Sin ella no se puede actualizar la aplicación instalada.
 - Para repartir el programa de Mac sin avisos de seguridad hace falta una cuenta de desarrollador de Apple: se firma con
   `IDENTIDAD` y se notariza.
 - Fuera de Windows, la revocación se comprueba con las listas (CRL) que indica cada certificado, no con OCSP.

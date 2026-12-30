@@ -42,7 +42,7 @@ impl Drop for Session {
 }
 
 /// Programa de la tarjeta, abierto para leer.
-struct Provider(usize);
+pub(crate) struct Provider(pub(crate) usize);
 
 impl Drop for Provider {
     fn drop(&mut self) {
@@ -182,23 +182,9 @@ fn from_provider(provider: &Provider, flags: u32) -> Vec<Certificate> {
 
 /// Recorre las claves de la tarjeta, para programas que no ofrecen la lista de certificados.
 fn from_containers(provider: &Provider, flags: u32) -> Vec<Certificate> {
-    /// Ninguna tarjeta tiene tantas; evita un bucle sin fin con un programa defectuoso.
-    const MAX: usize = 32;
-    let mut names: Vec<Vec<u8>> = Vec::new();
-    while names.len() < MAX {
-        let (mut name, mut len) = (vec![0u8; 1024], 1024);
-        let step = if names.is_empty() { CRYPT_FIRST } else { CRYPT_NEXT };
-        // SAFETY: búfer con su tamaño real.
-        if unsafe { CryptGetProvParam(provider.0, PP_ENUMCONTAINERS, name.as_mut_ptr(), &mut len, step) } == 0 {
-            break;
-        }
-        name.truncate(name.iter().position(|&b| b == 0).unwrap_or(name.len()));
-        names.push(name);
-    }
     let program = provider_of(provider);
     let mut found: Vec<Certificate> = Vec::new();
-    for name in names {
-        let name = wide(&String::from_utf8_lossy(&name));
+    for name in container_names(provider) {
         let mut handle = 0;
         // SAFETY: nombres terminados en NUL y vivos.
         let ok = unsafe { CryptAcquireContextW(&mut handle, name.as_ptr(), program.as_ptr(), PROV_RSA_FULL, flags) };
@@ -214,6 +200,24 @@ fn from_containers(provider: &Provider, flags: u32) -> Vec<Certificate> {
         }
     }
     found
+}
+
+/// Contenedores de claves de la tarjeta, terminados en NUL.
+pub(crate) fn container_names(provider: &Provider) -> Vec<Vec<u16>> {
+    /// Ninguna tarjeta tiene tantas; evita un bucle sin fin con un programa defectuoso.
+    const MAX: usize = 32;
+    let mut names: Vec<Vec<u8>> = Vec::new();
+    while names.len() < MAX {
+        let (mut name, mut len) = (vec![0u8; 1024], 1024);
+        let step = if names.is_empty() { CRYPT_FIRST } else { CRYPT_NEXT };
+        // SAFETY: búfer con su tamaño real.
+        if unsafe { CryptGetProvParam(provider.0, PP_ENUMCONTAINERS, name.as_mut_ptr(), &mut len, step) } == 0 {
+            break;
+        }
+        name.truncate(name.iter().position(|&b| b == 0).unwrap_or(name.len()));
+        names.push(name);
+    }
+    names.iter().map(|name| wide(&String::from_utf8_lossy(name))).collect()
 }
 
 /// Nombre del programa con que se abrió `provider`.

@@ -35,7 +35,7 @@ pub fn semibold(size: f32) -> FontId {
 }
 
 /// Letra de los iconos.
-fn icons(size: f32) -> FontId {
+pub fn icons(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("icons".into()))
 }
 

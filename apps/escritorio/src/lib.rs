@@ -6,6 +6,9 @@
 //! probarlo.
 
 pub mod batch;
+#[cfg(not(portatil))]
+#[path = "windows/binding.rs"]
+pub mod binding;
 pub mod clock;
 pub mod config;
 pub mod der;

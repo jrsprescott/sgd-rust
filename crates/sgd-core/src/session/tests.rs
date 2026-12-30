@@ -17,6 +17,7 @@ struct Fake {
     opened: RefCell<Vec<PathBuf>>,
     signed: RefCell<Vec<SignRequest>>,
     missing: RefCell<Vec<PathBuf>>,
+    transfers: RefCell<Vec<bool>>,
 }
 
 impl Host for &Fake {
@@ -36,6 +37,10 @@ impl Host for &Fake {
 
     fn missing(&self, path: &Path) {
         self.missing.borrow_mut().push(path.into());
+    }
+
+    fn transferred(&self, is_ok: bool) {
+        self.transfers.borrow_mut().push(is_ok);
     }
 }
 
@@ -217,6 +222,11 @@ fn reports_what_the_server_says() {
     assert_eq!(answers[1]["error"], "1");
     assert_eq!(answers[2]["error"], "0");
     assert_eq!(*fake.opened.borrow(), [folder.path().join("TEMP").join("b.pdf")]);
+    assert_eq!(*fake.transfers.borrow(), [true], "que el SGD niegue un documento no es culpa de la conexión");
+    // Un puerto que se acaba de cerrar: nadie contesta.
+    let closed = TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).expect("dirección");
+    talk(&format!("http://{closed}/"), &folder, &fake, vec![view("x", "TEMP|c.pdf")]);
+    assert_eq!(*fake.transfers.borrow(), [true, false]);
     fs::remove_dir_all(folder.path()).expect("se limpia");
 }
 

@@ -8,6 +8,7 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Condition Message="Este programa necesita Windows 10 o posterior de 64 bits."><![CDATA[Installed OR (VersionNT64 >= 603)]]></Condition>
     <Icon Id="firma.ico" SourceFile="$(var.Raiz)\recursos\icono.ico" />
+    <Icon Id="acceso.ico" SourceFile="$(var.Raiz)\recursos\acceso.ico" />
     <Property Id="ARPPRODUCTICON" Value="firma.ico" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
@@ -25,13 +26,23 @@
               <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[Carpeta]SGD.exe&quot; &quot;%1&quot;" />
             </RegistryKey>
           </Component>
+          <!-- Vigila la TSL, el token y TramiteDoc desde que cada usuario entra a Windows. -->
+          <Component Id="Vigilante" Guid="*" Win64="yes">
+            <RegistryKey Root="HKLM" Key="SOFTWARE\SGD Firma">
+              <RegistryValue Name="Carpeta" Type="string" Value="[Carpeta]" KeyPath="yes" />
+            </RegistryKey>
+            <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="SGD Vigilante"
+                           Type="string" Value="&quot;[Carpeta]SGD.exe&quot; --vigilante" />
+          </Component>
           <Component Id="Pdfium" Guid="*" Win64="yes"><File Source="$(var.Dist)\pdfium.dll" KeyPath="yes" /></Component>
           <Component Id="Licencias" Guid="*" Win64="yes"><File Source="$(var.Dist)\licencias.txt" KeyPath="yes" /></Component>
           <Component Id="Accesos" Guid="*" Win64="yes">
             <Shortcut Id="MenuInicio" Directory="ProgramMenuFolder" Name="SGD Firma" Target="[Carpeta]SGD.exe"
                       WorkingDirectory="Carpeta" Description="TramiteDoc y firma digital del SGD" />
-            <Shortcut Id="Escritorio" Directory="DesktopFolder" Name="SGD Firma" Target="[Carpeta]SGD.exe"
+            <Shortcut Id="Escritorio" Directory="DesktopFolder" Name="SGD Firma ONPE" Target="[Carpeta]SGD.exe" Icon="acceso.ico"
                       WorkingDirectory="Carpeta" Description="TramiteDoc y firma digital del SGD" />
+            <!-- El enlace que el vigilante haya puesto para este usuario. -->
+            <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Tramitedoc" Action="removeOnUninstall" />
             <RegistryValue Root="HKCU" Key="SOFTWARE\SGD Firma" Name="Accesos" Type="integer" Value="1" KeyPath="yes" />
           </Component>
         </Directory>
@@ -41,11 +52,23 @@
     <Feature Id="Todo" Level="1">
       <ComponentRef Id="Programa" />
       <ComponentRef Id="Enlace" />
+      <ComponentRef Id="Vigilante" />
       <ComponentRef Id="Pdfium" />
       <ComponentRef Id="Licencias" />
       <ComponentRef Id="Accesos" />
       <ComponentGroupRef Id="FirmaPe" />
     </Feature>
+
+    <!-- Solo existe si la versión instalada ya tiene vigilante: las anteriores no conocen «cerrar». -->
+    <Property Id="VIGILANTE">
+      <RegistrySearch Id="Vigilante" Root="HKLM" Key="SOFTWARE\SGD Firma" Name="Carpeta" Type="raw" Win64="yes" />
+    </Property>
+    <CustomAction Id="Cerrar" FileKey="Exe" ExeCommand="--cerrar" Execute="immediate" Return="ignore" />
+    <CustomAction Id="Iniciar" FileKey="Exe" ExeCommand="--vigilante" Execute="immediate" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="Cerrar" Before="InstallValidate">VIGILANTE</Custom>
+      <Custom Action="Iniciar" After="InstallFinalize">NOT REMOVE~="ALL"</Custom>
+    </InstallExecuteSequence>
     <UIRef Id="WixUI_Minimal" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.Raiz)\instalador\aviso.rtf" />
   </Product>

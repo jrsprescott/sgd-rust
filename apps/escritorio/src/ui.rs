@@ -6,6 +6,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, atomic::Ordering};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{
     self, Align, Align2, Button, CentralPanel, Color32, ColorImage, ComboBox, CornerRadius, FontId, Id, Image, Key,
@@ -23,6 +24,7 @@ use motor::verify::{Lookup, Report, TrustList};
 use sgd_core::SignRequest;
 
 use crate::dialogs::{self, Dialog};
+use crate::health::{self, Item};
 use crate::manager::{Manager, Source};
 use crate::print::Printer;
 use crate::theme::{self, GREEN, INK, MUTED, RED};
@@ -194,6 +196,10 @@ pub struct App {
     pub running: Option<Running>,
     pub trust: Arc<TrustList>,
     trust_task: Option<Task<TrustList>>,
+    /// Última revisión de lo que hace falta para firmar.
+    pub health: Vec<Item>,
+    health_task: Option<Task<(Vec<Item>, Vec<String>)>>,
+    health_time: Instant,
     pub report_task: Option<Task<Result<Report, String>>>,
     /// Firmas del documento a la vista, sin consultar por Internet.
     glance: Option<Report>,
@@ -226,6 +232,17 @@ fn preview(logo: &image::RgbaImage) -> image::RgbaImage {
 fn texture(ctx: &egui::Context, name: &str, image: &image::RgbaImage) -> TextureHandle {
     let size = [image.width() as usize, image.height() as usize];
     ctx.load_texture(name, ColorImage::from_rgba_unmultiplied(size, image), TextureOptions::LINEAR)
+}
+
+/// Cada cuánto se revisa el estado con la ventana abierta.
+const HEALTH: Duration = Duration::from_secs(60);
+
+/// Qué se hace con el estado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Care {
+    Check,
+    /// Restablecer la lista, el enlace y TramiteDoc, y revisar.
+    Reset,
 }
 
 const OPEN: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
@@ -304,6 +321,9 @@ impl App {
             running: None,
             trust: Arc::new(trust),
             trust_task,
+            health: Vec::new(),
+            health_task: None,
+            health_time: Instant::now(),
             report_task: None,
             glance: None,
             glance_task: None,
@@ -312,11 +332,52 @@ impl App {
             icons,
             scale_factor: 0.0,
         };
+        app.check_health(Care::Check);
         app.open(files);
         if app.is_order() && !app.dialog.is_open() {
             app.ask_certificate(Purpose::Sgd);
         }
         app
+    }
+
+    /// Revisa lo que hace falta para firmar, sin detener la ventana.
+    pub fn check_health(&mut self, care: Care) {
+        let (sender, task) = mpsc::channel();
+        let ctx = self.ctx.clone();
+        thread::spawn(move || {
+            let failed = if care == Care::Reset { health::reset() } else { Vec::new() };
+            let _ = sender.send((health::check(), failed));
+            ctx.request_repaint();
+        });
+        self.health_task = Some(task);
+        self.health_time = Instant::now();
+    }
+
+    /// Si se está revisando o restableciendo ahora.
+    pub fn is_checking(&self) -> bool {
+        self.health_task.is_some()
+    }
+
+    /// Muestra el estado.
+    fn show_health(&mut self) {
+        self.check_health(Care::Check);
+        self.dialog = Dialog::Health { failed: Vec::new(), is_reset: false };
+    }
+
+    /// Botón «Estado», a la derecha de la cabecera.
+    fn health_button(&mut self, ui: &mut Ui) {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let (mark, color) = match health::worst(&self.health) {
+                _ if self.health.is_empty() => ("…", MUTED),
+                theme::Tone::Good => ("✔", GREEN),
+                theme::Tone::Warning => ("⚠", theme::AMBER),
+                theme::Tone::Bad => ("⚠", RED),
+            };
+            let button = Button::new((RichText::new(mark).color(color), RichText::new("Estado").color(color)));
+            if ui.add(button.frame_when_inactive(false)).on_hover_text("Si todo está listo para firmar").clicked() {
+                self.show_health();
+            }
+        });
     }
 
     /// Si se abrió para firmar lo que pidió el SGD.
@@ -619,8 +680,19 @@ impl App {
                 Answer::Opened { .. } | Answer::Locked(_) | Answer::Failed { .. } => {}
             }
         }
+        if let Some((items, problems)) = self.health_task.as_ref().and_then(|t| t.try_recv().ok()) {
+            self.health = items;
+            self.health_task = None;
+            if let Dialog::Health { failed, .. } = &mut self.dialog {
+                *failed = problems;
+            }
+        } else if self.health_time.elapsed() >= HEALTH && !self.is_checking() {
+            self.check_health(Care::Check);
+        }
+        self.ctx.request_repaint_after(HEALTH);
         if let Some(list) = self.trust_task.as_ref().and_then(|t| t.try_recv().ok()) {
             self.trust = Arc::new(list);
+            self.check_health(Care::Check);
         }
         if let Some(report) = self.glance_task.as_ref().and_then(|t| t.try_recv().ok()) {
             self.glance = Some(report);
@@ -843,6 +915,7 @@ impl App {
                     self.dialog = Dialog::Languages(active.unwrap_or_default());
                 }
             });
+            self.health_button(ui);
         });
     }
 

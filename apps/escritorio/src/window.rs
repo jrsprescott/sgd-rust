@@ -5,7 +5,7 @@
 mod monitor;
 
 #[cfg(windows)]
-pub use monitor::{open, refit};
+pub use monitor::{dock, open, refit};
 
 /// Fuera de Windows el sistema ya mantiene la ventana dentro del monitor.
 #[cfg(not(windows))]

@@ -2,7 +2,8 @@ use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use ureq::Agent;
 use ureq::http::HeaderValue;
@@ -28,16 +29,66 @@ pub fn agent(patience: Duration) -> Agent {
         .into()
 }
 
+/// Cuándo avanzó por última vez la descarga o la carga en curso.
+#[derive(Debug, Clone, Default)]
+pub struct Activity(Arc<Mutex<Option<Instant>>>);
+
+impl Activity {
+    fn set(&self, moment: Option<Instant>) {
+        *self.0.lock().expect("ningún hilo falla con este dato en la mano") = moment;
+    }
+
+    /// Si hay un documento a medias que lleva `time` sin avanzar.
+    pub fn is_stuck(&self, time: Duration) -> bool {
+        self.0.lock().expect("ningún hilo falla con este dato en la mano").is_some_and(|m| m.elapsed() >= time)
+    }
+}
+
+/// Deja de contar al terminar, salga como salga.
+struct Working<'a>(&'a Activity);
+
+impl<'a> Working<'a> {
+    fn new(activity: &'a Activity) -> Self {
+        activity.set(Some(Instant::now()));
+        Self(activity)
+    }
+}
+
+impl Drop for Working<'_> {
+    fn drop(&mut self) {
+        self.0.set(None);
+    }
+}
+
+/// Anota cada avance de lo que se lee.
+struct Watched<R> {
+    inner: R,
+    activity: Activity,
+}
+
+impl<R: Read> Read for Watched<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let size = self.inner.read(buffer)?;
+        self.activity.set(Some(Instant::now()));
+        Ok(size)
+    }
+}
+
 /// Descargas y cargas. El certificado del servidor siempre se comprueba.
 #[derive(Debug, Clone)]
 pub(crate) struct Transfer {
     agent: Agent,
     base: String,
+    activity: Activity,
 }
 
 impl Transfer {
     pub fn new(base: &str) -> Self {
-        Self { agent: agent(FIRST_ANSWER), base: base.into() }
+        Self { agent: agent(FIRST_ANSWER), base: base.into(), activity: Activity::default() }
+    }
+
+    pub fn activity(&self) -> &Activity {
+        &self.activity
     }
 
     fn url(&self, document: &str) -> String {
@@ -46,6 +97,7 @@ impl Transfer {
 
     /// Descarga un documento. El SGD avisa de sus errores con el tipo `application/std` y el texto en el contenido.
     pub fn download(&self, document: &str, folder: &Folder, path: &Path) -> Result<(), Error> {
+        let _working = Working::new(&self.activity);
         let answer = self.agent.get(self.url(document)).header("Cache-Control", "no-cache").call();
         let mut answer = answer.map_err(|e| failed("descargar", &e))?;
         let kind = answer.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or_default();
@@ -54,19 +106,21 @@ impl Transfer {
             let text = text.trim();
             return Err(Error::new(if text.is_empty() { "El SGD no pudo entregar el documento." } else { text }));
         }
-        let mut body = answer.body_mut().with_config().limit(MAX_FILE).reader();
+        let body = answer.body_mut().with_config().limit(MAX_FILE).reader();
+        let mut body = Watched { inner: body, activity: self.activity.clone() };
         folder.write(path, |file| {
             let size = io::copy(&mut body, file);
             match size {
                 Ok(0) => Err(Error::new("El SGD entregó un documento vacío.")),
                 Ok(_) => Ok(()),
-                Err(e) => Err(Error::new(format!("La descarga se interrumpió: {e}"))),
+                Err(e) => Err(Error::network(format!("La descarga se interrumpió: {e}"))),
             }
         })
     }
 
     /// Carga un documento y devuelve lo que contesta el SGD.
     pub fn upload(&self, document: &str, path: &Path) -> Result<String, Error> {
+        let _working = Working::new(&self.activity);
         let file = fs::File::open(path).map_err(|e| match e.kind() {
             io::ErrorKind::NotFound => Error::new(format!("No existe archivo: {}", file_name(path))),
             _ => Error::new(format!("No se puede acceder al archivo: {}", file_name(path))),
@@ -78,12 +132,12 @@ impl Transfer {
             .header("Content-Type", "application/octet-stream")
             .header("filename", upload_name(path))
             .header("Content-Length", file.metadata().map(|m| m.len()).unwrap_or_default())
-            .send(ureq::SendBody::from_owned_reader(file));
+            .send(ureq::SendBody::from_owned_reader(Watched { inner: file, activity: self.activity.clone() }));
         let answer = answer.map_err(|e| failed("cargar", &e))?;
         let mut line = String::new();
         BufReader::new(answer.into_body().into_reader().take(64 << 10))
             .read_line(&mut line)
-            .map_err(|e| Error::new(format!("El SGD no confirmó la carga: {e}")))?;
+            .map_err(|e| Error::network(format!("El SGD no confirmó la carga: {e}")))?;
         Ok(line.trim_end().into())
     }
 }
@@ -114,12 +168,23 @@ fn failed(what: &str, error: &ureq::Error) -> Error {
         }
         _ => "la conexión falló".into(),
     };
-    Error::new(format!("No se pudo {what} el documento: {reason}."))
+    Error::network(format!("No se pudo {what} el documento: {reason}."))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notices_a_stuck_transfer() {
+        let activity = Activity::default();
+        assert!(!activity.is_stuck(Duration::ZERO), "no hay nada en curso");
+        {
+            let _working = Working::new(&activity);
+            assert!(activity.is_stuck(Duration::ZERO) && !activity.is_stuck(Duration::from_secs(60)));
+        }
+        assert!(!activity.is_stuck(Duration::ZERO), "ya terminó");
+    }
 
     #[test]
     fn names_uploads_like_the_original() {

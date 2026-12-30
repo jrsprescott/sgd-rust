@@ -32,6 +32,11 @@ pub fn seconds(digits: &str) -> Option<i64> {
     Some(NaiveDateTime::parse_from_str(digits, "%Y%m%d%H%M%S").ok()?.and_utc().timestamp())
 }
 
+/// Segundos desde 1970 de una fecha universal escrita como `2027-05-30T16:10:17.053Z`.
+pub fn iso_seconds(text: &str) -> Option<i64> {
+    Some(DateTime::parse_from_rfc3339(text.trim()).ok()?.timestamp())
+}
+
 impl Moment {
     pub fn now() -> Self {
         Local::now().into()

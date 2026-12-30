@@ -16,7 +16,7 @@ use motor::verify::{Report, Signature};
 
 use crate::manager::Manager;
 use crate::theme::{self, Action, Tone};
-use crate::ui::{App, Purpose, Request, TITLE};
+use crate::ui::{App, Care, Purpose, Request, TITLE};
 
 /// Aviso del sistema, para cuando no hay ventana.
 pub fn alert(text: &str) {
@@ -62,6 +62,11 @@ pub enum Dialog {
     Languages(String),
     Verify(Verify),
     GoTo(String),
+    /// Lo que hace falta para firmar, y lo que no se pudo restablecer.
+    Health {
+        failed: Vec<String>,
+        is_reset: bool,
+    },
     Password {
         path: PathBuf,
         text: String,
@@ -720,7 +725,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
     let wide = match dialog {
         Dialog::Manager(_) | Dialog::Settings(_) | Dialog::Verify(_) | Dialog::Results { .. } => 680.0,
-        Dialog::Mass(_) | Dialog::Certificates(_) => 560.0,
+        Dialog::Mass(_) | Dialog::Certificates(_) | Dialog::Health { .. } => 560.0,
         _ => 420.0,
     };
     let screen = ctx.content_rect();
@@ -743,6 +748,51 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     // Una ventana puede haber abierto otra.
     if is_open && !app.dialog.is_open() {
         app.dialog = dialog;
+    }
+}
+
+/// El estado de todo, con el botón para restablecerlo.
+fn show_health(app: &mut App, ui: &mut Ui, failed: &[String], is_reset: &mut bool) -> bool {
+    const RESET: &str = "Restablecer todo";
+    const LOG: &str = "Ver registro";
+    theme::heading(ui, "Estado", "Lo que hace falta para firmar desde el SGD.");
+    for item in &app.health {
+        ui.horizontal_top(|ui| {
+            let mark = if item.tone == Tone::Good { "✔" } else { "⚠" };
+            ui.colored_label(item.tone.ink(), mark);
+            ui.vertical(|ui| {
+                theme::strong(ui, item.part.title());
+                theme::muted(ui, &*item.detail);
+            });
+        });
+        ui.add_space(6.0);
+    }
+    let is_busy = app.is_checking();
+    if is_busy {
+        theme::muted(ui, if *is_reset { "Restableciendo…" } else { "Revisando…" });
+    } else if *is_reset && failed.is_empty() {
+        theme::notice(ui, Tone::Good, "Todo quedó restablecido. Si el SGD estaba abierto, actualiza la página.");
+    }
+    for problem in failed {
+        theme::notice(ui, Tone::Warning, problem);
+    }
+    let reset = Action { is_enabled: !is_busy, ..Action::new(RESET) };
+    let log = crate::health::log_file().filter(|f| f.is_file());
+    let left: Vec<Action> = log.iter().map(|_| Action::new(LOG)).collect();
+    match theme::footer(ui, &left, &[Action::new("Cerrar")], Some(reset)) {
+        Some(RESET) => {
+            *is_reset = true;
+            app.check_health(Care::Reset);
+            true
+        }
+        Some(LOG) => {
+            if let Some(Err(e)) = log.map(|f| crate::system::open(f.as_os_str())) {
+                app.dialog = Dialog::Message(e);
+            }
+            true
+        }
+        Some(_) => false,
+        None => true,
     }
 }
 
@@ -790,6 +840,7 @@ fn body(app: &mut App, ui: &mut Ui, dialog: &mut Dialog) -> bool {
             true
         }
         Dialog::Results { summary, total } => results(ui, summary, *total),
+        Dialog::Health { failed, is_reset } => show_health(app, ui, failed, is_reset),
         Dialog::Languages(chosen) => {
             theme::heading(ui, "Lista de idiomas", "");
             let Ok(config) = app.config.as_mut() else { return false };

@@ -13,7 +13,8 @@ use serde_json::json;
 use tungstenite::Message;
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 
-type Queue = Arc<Mutex<Option<Sender<String>>>>;
+/// Por dónde se le envían órdenes a cada programa conectado, con la dirección de su cuenta.
+type Queue = Arc<Mutex<Vec<(String, Sender<String>)>>>;
 
 const PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>SGD simulado</title>
 <style>body{font:18px sans-serif;margin:24px}button,a{display:inline-block;font-size:18px;padding:12px;margin:6px}</style>
@@ -44,9 +45,8 @@ fn main() {
         thread::spawn(move || {
             for stream in sockets.incoming().flatten() {
                 let (tx, rx) = mpsc::channel();
-                *queue.lock().expect("sin fallos") = Some(tx);
-                let answered = answered.clone();
-                thread::spawn(move || talk(stream, &rx, &answered));
+                let (queue, answered) = (Arc::clone(&queue), answered.clone());
+                thread::spawn(move || talk(stream, &queue, tx, &rx, &answered));
             }
         });
     }
@@ -59,10 +59,12 @@ fn main() {
     }
 }
 
-fn talk(stream: TcpStream, orders: &Receiver<String>, answered: &Sender<String>) {
+fn talk(stream: TcpStream, queue: &Queue, own: Sender<String>, orders: &Receiver<String>, answered: &Sender<String>) {
     // Como el SGD real, solo reconoce al programa si la dirección termina así.
+    let mut account = String::new();
     let accepted = tungstenite::accept_hdr(stream, |request: &Request, response: Response| {
-        if request.uri().path() == "/chat/1/APPCLIENT" {
+        if let Some(path) = request.uri().path().strip_suffix("/APPCLIENT").filter(|p| p.starts_with("/chat/")) {
+            path.clone_into(&mut account);
             return Ok(response);
         }
         let mut refused = ErrorResponse::new(None);
@@ -74,6 +76,7 @@ fn talk(stream: TcpStream, orders: &Receiver<String>, answered: &Sender<String>)
         json!({"message": null, "sender": "", "destination": "APPCLIENT", "accion": "CONEXION", "nrOperacion": "1"});
     socket.send(Message::text(hello.to_string())).expect("envío");
     println!("<- {}", next_text(&mut socket).expect("respuesta"));
+    queue.lock().expect("sin fallos").push((account, own));
     for order in orders {
         if socket.send(Message::text(order)).is_err() {
             return;
@@ -111,6 +114,16 @@ fn serve(stream: TcpStream, page: &str, pdf: &[u8], queue: &Queue, answers: &Mut
     }
     let target = head.split(' ').nth(1).unwrap_or_default();
     println!("-> {}", head.lines().next().unwrap_or_default());
+    if target.starts_with("/cuelga") {
+        // Empieza a entregar el documento y se detiene.
+        let _ = write!(stream.get_mut(), "HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n%PDF-1.7");
+        return thread::sleep(Duration::from_secs(600));
+    }
+    if target.starts_with("/error") {
+        let _ = stream.read_exact(&mut vec![0; length]);
+        let _ = write!(stream.get_mut(), "HTTP/1.1 503 Ocupado\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+    }
     let (kind, body) = if target.starts_with("/cargar") {
         let mut data = vec![0; length];
         let _ = stream.read_exact(&mut data);
@@ -136,11 +149,19 @@ fn serve(stream: TcpStream, page: &str, pdf: &[u8], queue: &Queue, answers: &Mut
 
 fn ask(query: &str, queue: &Queue, answers: &Mutex<Receiver<String>>) -> String {
     let parts: Vec<String> = query.split('&').map(decode).collect();
-    let [action, url, path] = parts.as_slice() else { return "orden incompleta".into() };
+    let (action, url, path, account) = match parts.as_slice() {
+        [action, url, path] => (action, url, path, ""),
+        [action, url, path, account] => (action, url, path, account.as_str()),
+        _ => return "orden incompleta".into(),
+    };
     let document =
         json!({"urlDoc": url, "rutaDoc": path, "tipoFirma": "1", "remplazaArchivo": false, "verBloqueo": false});
     let order = json!({"message": document.to_string(), "sender": "", "destination": "APPCLIENT", "accion": action, "nrOperacion": "7"});
-    let sent = queue.lock().expect("sin fallos").as_ref().is_some_and(|q| q.send(order.to_string()).is_ok());
+    // La última conexión de esa cuenta; sin cuenta, la última de todas.
+    let queue = queue.lock().expect("sin fallos");
+    let last = queue.iter().rev().find(|(path, _)| path.ends_with(account)).map(|(_, tx)| tx.clone());
+    drop(queue);
+    let sent = last.is_some_and(|q| q.send(order.to_string()).is_ok());
     if !sent {
         return "TramiteDoc no está conectado".into();
     }
