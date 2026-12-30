@@ -7,7 +7,7 @@ import pathlib, struct, sys
 # Bibliotecas que trae cualquier Windows 10 de 64 bits. Ampliar solo tras comprobarlo en la documentación.
 WINDOWS = {n + ".dll" for n in """
 advapi32 dxgi opengl32 setupapi bcrypt bcryptprimitives cfgmgr32 combase comctl32 comdlg32 crypt32 cryptnet cryptui dbghelp dwmapi gdi32
-gdiplus imm32 kernel32 msimg32 ncrypt ntdll ole32 oleacc oleaut32 winscard propsys psapi rpcrt4 secur32 shcore shell32 shlwapi
+gdiplus imm32 iphlpapi kernel32 msimg32 ncrypt ntdll ole32 oleacc oleaut32 winscard propsys psapi rpcrt4 secur32 shcore shell32 shlwapi
 uiautomationcore user32 userenv uxtheme version winhttp winmm winspool wintrust ws2_32 wldap32
 """.split()} | {"winspool.drv"}
 
